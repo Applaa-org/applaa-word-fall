@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word Fall - HTML5 Preview</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #222;
+      color: #eee;
+      overflow: hidden;
+      user-select: none;
+    }
+    #game {
+      position: relative;
+      width: 800px;
+      height: 600px;
+      margin: auto;
+      background: linear-gradient(180deg, #333 0%, #111 100%);
+      border: 3px solid #0af;
+      overflow: hidden;
+    }
+    .falling-word {
+      position: absolute;
+      font-size: 32px;
+      font-weight: bold;
+      color: #0af;
+      text-shadow: 0 0 5px #33f;
+      user-select: none;
+      pointer-events: none;
+    }
+    #score, #highScore, #speedMeter {
+      position: absolute;
+      font-size: 20px;
+      padding: 4px 8px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 6px;
+    }
+    #score { top: 10px; left: 10px; }
+    #highScore { top: 10px; right: 10px; }
+    #speedMeter {
+      bottom: 50px; left: 50%; transform: translateX(-50%);
+      width: 300px;
+      height: 25px;
+      background: #444;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    #speedBar {
+      height: 100%;
+      background: linear-gradient(90deg, #0af, #05c);
+      width: 20%;
+      transition: width 0.2s ease-out;
+      border-radius: 12px 0 0 12px;
+    }
+    #inputArea {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 400px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    #userInput {
+      width: 100%;
+      font-size: 24px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: none;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="score">Score: 0</div>
+    <div id="highScore">High Score: 0</div>
+    <div id="speedMeter"><div id="speedBar"></div></div>
+    <div id="inputArea">
+      <input type="text" id="userInput" autocomplete="off" placeholder="Type word and press Enter" />
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById('game');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('highScore');
+    const speedBar = document.getElementById('speedBar');
+    const userInput = document.getElementById('userInput');
+
+    let words = ["apple","banana","orange","grape","lemon","pear","plum","peach","melon","berry","kiwi","mango","apricot","cherry"];
+    let activeWords = [];
+    let fallSpeed = 100;
+    let speedIncrement = 0.5;
+    let maxSpeed = 400;
+    let spawnInterval = 2000;
+    let score = 0;
+    let highScore = 0;
+    let playerName = localStorage.getItem('word_fall_lastPlayerName') || '';
+
+    // Initialize high score display
+    highScoreEl.textContent = 'High Score: 0';
+    highScoreEl.style.display = 'block';
+
+    // Initialize player name
+    function saveScore(player, scoreVal) {
+      window.parent.postMessage({
+        type: 'applaa-game-save-score',
+        gameId: 'word_fall_8g5vnc39',
+        playerName: player,
+        score: scoreVal
+      }, '*');
+      localStorage.setItem('word_fall_lastPlayerName', player);
+    }
+
+    // Load game data request
+    window.parent.postMessage({type:'applaa-game-load-data', gameId:'word_fall_8g5vnc39'}, '*');
+
+    window.addEventListener('message', (event) => {
+      if(event.data.type === 'applaa-game-data-loaded') {
+        if(event.data.data) {
+          highScore = event.data.data.highScore || 0;
+          playerName = event.data.data.lastPlayerName || '';
+          highScoreEl.textContent = 'High Score: ' + highScore;
+          localStorage.setItem('word_fall_lastPlayerName', playerName);
+        }
+      }
+    });
+
+    userInput.value = playerName;
+
+    function spawnWord() {
+      const word = words[Math.floor(Math.random() * words.length)];
+      const div = document.createElement('div');
+      div.classList.add('falling-word');
+      div.textContent = word;
+      div.style.top = '-40px';
+      div.style.left = Math.random() * (game.clientWidth - 100) + 'px';
+      game.appendChild(div);
+      activeWords.push({el: div, word: word, y: -40});
+    }
+
+    function update(delta) {
+      for(let i = activeWords.length - 1; i >= 0; i--) {
+        let w = activeWords[i];
+        w.y += fallSpeed * delta;
+        if(w.y > game.clientHeight - 20) {
+          alert('Game Over! Final score: ' + score);
+          saveScore(userInput.value || "Player", score);
+          window.location.reload();
+          return;
+        }
+        w.el.style.top = w.y + 'px';
+      }
+      // Increase speed slowly
+      fallSpeed = Math.min(fallSpeed + speedIncrement * delta, maxSpeed);
+      speedBar.style.width = ((fallSpeed / maxSpeed) * 100) + '%';
+      scoreEl.textContent = 'Score: ' + score;
+      highScoreEl.textContent = 'High Score: ' + highScore;
+    }
+
+    let lastSpawn = 0;
+    function gameLoop(timestamp=0) {
+      if(!lastSpawn) lastSpawn = timestamp;
+      const delta = (timestamp - lastSpawn) / 1000;
+      if(timestamp - lastSpawn > spawnInterval) {
+        spawnWord();
+        lastSpawn = timestamp;
+      }
+      update(delta);
+      requestAnimationFrame(gameLoop);
+    }
+
+    userInput.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter') {
+        const val = userInput.value.trim();
+        if(val === '') return;
+        let found = false;
+        for(let i = 0; i < activeWords.length; i++) {
+          if(activeWords[i].word === val) {
+            // Remove word
+            game.removeChild(activeWords[i].el);
+            activeWords.splice(i, 1);
+            found = true;
+            break;
+          }
+        }
+        if(found) {
+          score += 10;
+          if(score > highScore) {
+            highScore = score;
+          }
+          fallSpeed = Math.min(fallSpeed + 5, maxSpeed);
+          userInput.value = '';
+        } else {
+          // Optional: shake effect or error
+        }
+      }
+    });
+
+    userInput.focus();
+    gameLoop();
+  </script>
+  <p style="color:#ccc; text-align:center;">Simplified Preview - Full game available in Godot export.</p>
+</body>
+</html>

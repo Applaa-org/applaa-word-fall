@@ -1,0 +1,46 @@
+{
+  "game": {
+    "name": "Word Fall",
+    "type": "2D",
+    "genre": "puzzle",
+    "description": "Words fall from the top. Player types words before they reach bottom."
+  },
+  "settings": {
+    "window": {
+      "width": 800,
+      "height": 600
+    },
+    "physics": {
+      "gravity": 980
+    }
+  },
+  "player": {
+    "name": "Player",
+    "health": 1,
+    "speed": 0,
+    "abilities": ["typing"]
+  },
+  "entities": {
+    "words": [
+      {
+        "name": "FallingWord",
+        "behavior": "falling",
+        "damage": 1
+      }
+    ]
+  },
+  "levels": [
+    {
+      "name": "Main Level",
+      "background": "simple",
+      "obstacles": []
+    }
+  ],
+  "logic": {
+    "winCondition": "score_threshold",
+    "loseCondition": "word_reach_bottom",
+    "scoring": {
+      "pointsPerWord": 10
+    }
+  }
+}
